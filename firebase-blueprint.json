@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil institutionnel public/RBAC d'un utilisateur de TCHAD COOL sans PII sensible.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "admin",
+            "gis_analyst",
+            "climate_expert",
+            "project_manager",
+            "field_agent",
+            "observer",
+            "institutional_partner"
+          ]
+        },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "provinceScope": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "organization", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Informations personnelles isolées (PII) accessibles uniquement au propriétaire ou à l'administrateur.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Enregistrement de privilège administrateur vérifié côté base.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "PlantationProject": {
+      "title": "PlantationProject",
+      "description": "Projet de plantation urbaine ou de restauration écologique suivi sur le terrain au Tchad.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "province": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "areaHa": { "type": "number" },
+        "species": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "seedlingCount": { "type": "integer" },
+        "survivalRatePct": { "type": "number" },
+        "plantedDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "partnerOrg": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "responsibleName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["planifie", "en_cours", "suivi", "termine"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "province",
+        "city",
+        "lat",
+        "lng",
+        "areaHa",
+        "species",
+        "seedlingCount",
+        "survivalRatePct",
+        "plantedDate",
+        "partnerOrg",
+        "responsibleName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FieldInspection": {
+      "title": "FieldInspection",
+      "description": "Visite de contrôle de terrain associée à un projet de plantation.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inspectorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inspectorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "inspectionDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "survivalRatePct": { "type": "number" },
+        "avgHeightCm": { "type": "number" },
+        "wateringStatus": { "type": "string", "enum": ["optimal", "modere", "critique"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "inspectorId", "inspectorName", "inspectionDate", "survivalRatePct", "avgHeightCm", "wateringStatus", "createdAt"]
+    },
+    "PrioritySite": {
+      "title": "PrioritySite",
+      "description": "Site identifié par le moteur multicritère de priorisation avec validation terrain.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "province": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "areaHa": { "type": "number" },
+        "priorityScore": { "type": "number" },
+        "lstCelsius": { "type": "number" },
+        "ndviMean": { "type": "number" },
+        "vulnerabilityIndex": { "type": "number" },
+        "validationStatus": { "type": "string", "enum": ["a_verifier", "valide_terrain", "non_disponible"] },
+        "recommendation": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "province",
+        "city",
+        "lat",
+        "lng",
+        "areaHa",
+        "priorityScore",
+        "lstCelsius",
+        "ndviMean",
+        "vulnerabilityIndex",
+        "validationStatus",
+        "recommendation",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalysisRun": {
+      "title": "AnalysisRun",
+      "description": "Journal traçable d'exécution d'analyse géospatiale, GEE ou modélisation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "moduleType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "areaName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "collectionId": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "periodLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "geeProjectId": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "dataMode": { "type": "string", "enum": ["gee_live", "demonstration_scientifique"] },
+        "resultSummary": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["completed", "queued", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "moduleType", "areaName", "collectionId", "periodLabel", "geeProjectId", "dataMode", "resultSummary", "status", "createdAt"]
+    },
+    "StudyZone": {
+      "title": "StudyZone",
+      "description": "Polygone ou zone d'étude personnalisée dessinée ou importée sur la carte.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "province": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "areaKm2": { "type": "number" },
+        "centerLat": { "type": "number" },
+        "centerLng": { "type": "number" },
+        "geojsonText": { "type": "string", "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "province", "areaKm2", "centerLat", "centerLng", "geojsonText", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profils utilisateurs et rôles RBAC (sans PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Données personnelles isolées (email, téléphone)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Table d'autorité des administrateurs."
+    },
+    "/plantation_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/PlantationProject" },
+      "description": "Projets de plantation et de restauration écologique."
+    },
+    "/plantation_projects/{projectId}/inspections/{inspectionId}": {
+      "schema": { "$ref": "#/entities/FieldInspection" },
+      "description": "Visites de contrôle terrain rattachées aux projets."
+    },
+    "/priority_sites/{siteId}": {
+      "schema": { "$ref": "#/entities/PrioritySite" },
+      "description": "Sites prioritaires de végétalisation validés ou à vérifier."
+    },
+    "/analysis_runs/{runId}": {
+      "schema": { "$ref": "#/entities/AnalysisRun" },
+      "description": "Historique traçable des traitements satellitaires et analyses."
+    },
+    "/study_zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/StudyZone" },
+      "description": "Zones d'étude géographiques sauvegardées par les utilisateurs."
+    }
+  }
+}

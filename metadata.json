@@ -1,0 +1,6 @@
+{
+  "name": "TCHAD COOL",
+  "description": "National Climate Intelligence & Urban Heat Observatory — Plateforme géospatiale nationale d'intelligence climatique, de surveillance des îlots de chaleur et de planification de la végétalisation au Tchad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

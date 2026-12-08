@@ -1,0 +1,340 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'bournenbe-magao.genserbe.tc2026@etu-usenghor.org';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'organization', 'provinceScope', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'organization', 'provinceScope', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['super_admin', 'admin', 'gis_analyst', 'climate_expert', 'project_manager', 'field_agent', 'observer', 'institutional_partner']
+        && data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 160
+        && data.provinceScope is string && data.provinceScope.size() >= 1 && data.provinceScope.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidPlantationProject(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'province', 'city', 'lat', 'lng', 'areaHa',
+        'species', 'seedlingCount', 'survivalRatePct', 'plantedDate',
+        'partnerOrg', 'responsibleName', 'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'province', 'city', 'lat', 'lng', 'areaHa',
+          'species', 'seedlingCount', 'survivalRatePct', 'plantedDate',
+          'partnerOrg', 'responsibleName', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.province is string && data.province.size() >= 2 && data.province.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.lat is number && data.lat >= 7 && data.lat <= 24
+        && data.lng is number && data.lng >= 13 && data.lng <= 25
+        && data.areaHa is number && data.areaHa > 0 && data.areaHa <= 100000
+        && data.species is string && data.species.size() >= 2 && data.species.size() <= 180
+        && data.seedlingCount is int && data.seedlingCount >= 1 && data.seedlingCount <= 10000000
+        && data.survivalRatePct is number && data.survivalRatePct >= 0 && data.survivalRatePct <= 100
+        && data.plantedDate is string && data.plantedDate.size() >= 8 && data.plantedDate.size() <= 20
+        && data.partnerOrg is string && data.partnerOrg.size() >= 2 && data.partnerOrg.size() <= 120
+        && data.responsibleName is string && data.responsibleName.size() >= 2 && data.responsibleName.size() <= 120
+        && data.status in ['planifie', 'en_cours', 'suivi', 'termine']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFieldInspection(data) {
+      return data.keys().hasAll([
+        'projectId', 'inspectorId', 'inspectorName', 'inspectionDate',
+        'survivalRatePct', 'avgHeightCm', 'wateringStatus', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'projectId', 'inspectorId', 'inspectorName', 'inspectionDate',
+          'survivalRatePct', 'avgHeightCm', 'wateringStatus', 'notes', 'createdAt'
+        ])
+        && isValidId(data.projectId)
+        && isValidId(data.inspectorId)
+        && data.inspectorName is string && data.inspectorName.size() >= 2 && data.inspectorName.size() <= 120
+        && data.inspectionDate is string && data.inspectionDate.size() >= 8 && data.inspectionDate.size() <= 20
+        && data.survivalRatePct is number && data.survivalRatePct >= 0 && data.survivalRatePct <= 100
+        && data.avgHeightCm is number && data.avgHeightCm >= 0 && data.avgHeightCm <= 5000
+        && data.wateringStatus in ['optimal', 'modere', 'critique']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPrioritySite(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'province', 'city', 'lat', 'lng', 'areaHa',
+        'priorityScore', 'lstCelsius', 'ndviMean', 'vulnerabilityIndex',
+        'validationStatus', 'recommendation', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'province', 'city', 'lat', 'lng', 'areaHa',
+          'priorityScore', 'lstCelsius', 'ndviMean', 'vulnerabilityIndex',
+          'validationStatus', 'recommendation', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.province is string && data.province.size() >= 2 && data.province.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.lat is number && data.lat >= 7 && data.lat <= 24
+        && data.lng is number && data.lng >= 13 && data.lng <= 25
+        && data.areaHa is number && data.areaHa > 0 && data.areaHa <= 100000
+        && data.priorityScore is number && data.priorityScore >= 0 && data.priorityScore <= 100
+        && data.lstCelsius is number && data.lstCelsius >= -10 && data.lstCelsius <= 80
+        && data.ndviMean is number && data.ndviMean >= -1 && data.ndviMean <= 1
+        && data.vulnerabilityIndex is number && data.vulnerabilityIndex >= 0 && data.vulnerabilityIndex <= 100
+        && data.validationStatus in ['a_verifier', 'valide_terrain', 'non_disponible']
+        && data.recommendation is string && data.recommendation.size() >= 2 && data.recommendation.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnalysisRun(data) {
+      return data.keys().hasAll([
+        'ownerId', 'moduleType', 'areaName', 'collectionId',
+        'periodLabel', 'geeProjectId', 'dataMode', 'resultSummary', 'status', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'moduleType', 'areaName', 'collectionId',
+          'periodLabel', 'geeProjectId', 'dataMode', 'resultSummary', 'status', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.moduleType is string && data.moduleType.size() >= 2 && data.moduleType.size() <= 60
+        && data.areaName is string && data.areaName.size() >= 2 && data.areaName.size() <= 120
+        && data.collectionId is string && data.collectionId.size() >= 2 && data.collectionId.size() <= 120
+        && data.periodLabel is string && data.periodLabel.size() >= 2 && data.periodLabel.size() <= 80
+        && data.geeProjectId is string && data.geeProjectId.size() >= 2 && data.geeProjectId.size() <= 80
+        && data.dataMode in ['gee_live', 'demonstration_scientifique']
+        && data.resultSummary is string && data.resultSummary.size() >= 2 && data.resultSummary.size() <= 600
+        && data.status in ['completed', 'queued', 'error']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudyZone(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'province', 'areaKm2', 'centerLat', 'centerLng', 'geojsonText', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'province', 'areaKm2', 'centerLat', 'centerLng', 'geojsonText', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.province is string && data.province.size() >= 2 && data.province.size() <= 80
+        && data.areaKm2 is number && data.areaKm2 > 0 && data.areaKm2 <= 1500000
+        && data.centerLat is number && data.centerLat >= 7 && data.centerLat <= 24
+        && data.centerLng is number && data.centerLng >= 13 && data.centerLng <= 25
+        && data.geojsonText is string && data.geojsonText.size() >= 10 && data.geojsonText.size() <= 40000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins registry
+    match /admins/{userId} {
+      allow get: if isVerified() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().uid == userId && incoming().grantedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Users public profile (no PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwner(userId) && incoming().role in ['observer', 'field_agent', 'gis_analyst'])
+        );
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'organization', 'provinceScope', 'updatedAt']))
+          || (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'provinceScope', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Split PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isVerified() && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isVerified() && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Plantation projects
+    match /plantation_projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(projectId)
+        && isVerified()
+        && isValidPlantationProject(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerified()
+        && isValidPlantationProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'termine'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['survivalRatePct', 'status', 'notes', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'species', 'seedlingCount', 'areaHa', 'notes', 'status', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isValidId(projectId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /inspections/{inspectionId} {
+        allow get: if isValidId(projectId) && isValidId(inspectionId) && isSignedIn()
+          && (get(/databases/$(database)/documents/plantation_projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isValidId(projectId) && isSignedIn()
+          && (resource.data.inspectorId == request.auth.uid || get(/databases/$(database)/documents/plantation_projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(projectId) && isValidId(inspectionId)
+          && isVerified()
+          && isValidFieldInspection(incoming())
+          && incoming().projectId == projectId
+          && incoming().inspectorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/plantation_projects/$(projectId))
+          && (get(/databases/$(database)/documents/plantation_projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin());
+        allow update: if false;
+        allow delete: if isValidId(projectId) && isValidId(inspectionId) && isAdmin();
+      }
+    }
+
+    // Priority sites
+    match /priority_sites/{siteId} {
+      allow get: if isValidId(siteId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(siteId)
+        && isVerified()
+        && isValidPrioritySite(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(siteId)
+        && isVerified()
+        && isValidPrioritySite(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['validationStatus', 'recommendation', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(siteId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Analysis runs
+    match /analysis_runs/{runId} {
+      allow get: if isValidId(runId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(runId)
+        && isVerified()
+        && isValidAnalysisRun(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(runId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Study zones
+    match /study_zones/{zoneId} {
+      allow get: if isValidId(zoneId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(zoneId)
+        && isVerified()
+        && isValidStudyZone(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(zoneId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}
